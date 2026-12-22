@@ -2,11 +2,11 @@ import type { IProduct } from '../../types';
 
 export class Catalog {
     private items: IProduct[] = [];
-    private selectedId: string | null = null;
+    private selected: IProduct | null = null;
 
     setItems(items: IProduct[]): void {
         this.items = [...items];
-        this.selectedId = null;
+        this.selected = null;
     }
 
     getItems(): IProduct[] {
@@ -18,10 +18,10 @@ export class Catalog {
     }
 
     setSelected(product: IProduct): void {
-        this.selectedId = product.id;
+        this.selected = this.getById(product.id) ?? null;
     }
 
-    getSelected(): IProduct | undefined {
-        return this.selectedId === null ? undefined : this.getById(this.selectedId);
+    getSelected(): IProduct | null {
+        return this.selected;
     }
 }

@@ -17,7 +17,7 @@ export interface IProduct {
 export type TPayment = 'card' | 'cash';
 
 export interface IBuyer {
-    payment: TPayment;
+    payment: TPayment | null;
     address: string;
     email: string;
     phone: string;
@@ -31,6 +31,7 @@ export interface IProductList {
 }
 
 export interface IOrder extends IBuyer {
+    payment: TPayment;
     items: IProduct['id'][];
     total: number;
 }

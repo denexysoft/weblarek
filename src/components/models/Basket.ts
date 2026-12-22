@@ -12,13 +12,13 @@ export class Basket {
     }
 
     add(product: IProduct): void {
-        if (product.price !== null && !this.has(product.id)) {
+        if (!this.has(product.id)) {
             this.items.push(product);
         }
     }
 
-    remove(product: IProduct): void {
-        this.items = this.items.filter(item => item.id !== product.id);
+    remove(id: string): void {
+        this.items = this.items.filter(item => item.id !== id);
     }
 
     clear(): void {
