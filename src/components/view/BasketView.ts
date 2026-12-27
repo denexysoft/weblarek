@@ -14,6 +14,7 @@ export class BasketView extends Component<IBasketView> {
         this.list = ensureElement<HTMLUListElement>('.basket__list', container);
         this.price = ensureElement('.basket__price', container);
         this.button = ensureElement<HTMLButtonElement>('.basket__button', container);
+        this.button.disabled = true;
         this.button.addEventListener('click', () => events.emit('order:open'));
     }
 

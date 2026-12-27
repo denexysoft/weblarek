@@ -1,9 +1,9 @@
 import type { IEvents } from '../../base/Events';
 import { ensureElement } from '../../../utils/utils';
 import type { IPreviewCard } from '../../../types';
-import { Card } from './Card';
+import { CardWithImage } from './CardWithImage';
 
-export class CardPreview extends Card<IPreviewCard> {
+export class CardPreview extends CardWithImage<IPreviewCard> {
     private readonly text: HTMLElement;
     private readonly button: HTMLButtonElement;
 

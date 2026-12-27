@@ -31,7 +31,7 @@ const catalogTemplate = ensureElement<HTMLTemplateElement>('#card-catalog');
 const basketTemplate = ensureElement<HTMLTemplateElement>('#card-basket');
 const header = new Header(ensureElement('.header'), events);
 const gallery = new Gallery(ensureElement('.gallery'));
-const modal = new Modal(ensureElement('#modal-container'), events);
+const modal = new Modal(ensureElement('#modal-container'));
 const preview = new CardPreview(cloneTemplate('#card-preview'), events);
 const basketView = new BasketView(cloneTemplate('#basket'), events);
 const orderForm = new OrderForm(cloneTemplate<HTMLFormElement>('#order'), events);
@@ -100,7 +100,6 @@ events.on('product:toggle', () => {
 
 events.on('basket:changed', renderBasket);
 events.on('basket:open', () => {
-    renderBasket();
     modal.open(basketView.render());
 });
 events.on<TProductId>('basket:remove', ({ id }) => {
@@ -109,7 +108,6 @@ events.on<TProductId>('basket:remove', ({ id }) => {
 
 events.on('order:open', () => {
     if (!basket.getCount() || order.isSubmitting()) return;
-    renderForms();
     modal.open(orderForm.render());
 });
 events.on<Partial<IBuyer>>('form:change', fields => {
@@ -118,8 +116,7 @@ events.on<Partial<IBuyer>>('form:change', fields => {
 });
 events.on('buyer:changed', renderForms);
 events.on('order:submit', () => {
-    const { payment, address } = buyer.validate();
-    if (!payment && !address) modal.open(contacts.render());
+    modal.open(contacts.render());
 });
 
 events.on('order:changed', () => {
@@ -153,7 +150,6 @@ events.on('contacts:submit', async () => {
     order.setState({ status: 'success', total: result.total });
 });
 
-events.on('modal:close', () => modal.close());
 events.on('success:close', () => modal.close());
 
 shopApi.getProducts()
