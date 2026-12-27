@@ -4,7 +4,8 @@
 
 Структура проекта:
 - src/ — исходные файлы проекта
-- src/components/ — папка с JS компонентами
+- src/components/ — компоненты на TypeScript
+- src/components/view/ — компоненты интерфейса, карточки и формы
 - src/components/base/ — папка с базовым кодом
 
 Важные файлы:
@@ -120,13 +121,15 @@ Presenter - презентер содержит основную логику п
 
 ## Модели данных
 
-Каждая модель в `src/components/models` создаётся конструктором без параметров. Модели работают независимо. Запросами и передачей результатов в каталог управляет точка входа `src/main.ts`.
+Каждая модель в `src/components/models` получает через конструктор и хранит в поле `private readonly events: IEvents` общий брокер событий. Модели работают независимо. Запросами и передачей результатов в каталог управляет точка входа `src/main.ts`.
 
 ### Catalog
 
-Конструктор `new Catalog()` создаёт пустой каталог. Поле `items: IProduct[]` хранит список товаров, а `selected: IProduct | null` хранит сам товар для просмотра. До выбора значение равно `null`.
+Конструктор `new Catalog(events: IEvents)` создаёт пустой каталог. Поле `items: IProduct[]` хранит список товаров, а `selected: IProduct | null` хранит сам товар для просмотра. До выбора значение равно `null`.
 
-- `setItems(items: IProduct[]): void` заменяет список и сбрасывает выбор.
+- `setItems(items: IProduct[]): void` заменяет список, сбрасывает выбор и снимает признак ошибки загрузки.
+- `setLoadError(): void` устанавливает флаг `loadFailed: boolean`. Оба метода уведомляют презентер через `catalog:changed`.
+- `hasLoadError(): boolean` показывает, завершилась ли последняя загрузка ошибкой.
 - `getItems(): IProduct[]` возвращает копию массива товаров.
 - `getById(id: string): IProduct | undefined` ищет товар по идентификатору. При отсутствии совпадения возвращает `undefined`.
 - `setSelected(product: IProduct): void` ищет товар в каталоге через `getById(product.id)` и сохраняет найденный объект или `null`.
@@ -134,11 +137,11 @@ Presenter - презентер содержит основную логику п
 
 ### Basket
 
-Конструктор `new Basket()` создаёт пустую корзину. Поле `items: IProduct[]` хранит ссылки на выбранные товары. Сумма и количество вычисляются при обращении.
+Конструктор `new Basket(events: IEvents)` создаёт пустую корзину. Поле `items: IProduct[]` хранит ссылки на выбранные товары. Сумма и количество вычисляются при обращении.
 
 - `getItems(): IProduct[]` возвращает копию массива покупок.
 - `has(id: string): boolean` проверяет наличие товара по идентификатору.
-- `add(product: IProduct): void` добавляет товар один раз для каждого идентификатора. На втором этапе интерфейс будет блокировать кнопку покупки для товаров без цены.
+- `add(product: IProduct): void` добавляет товар один раз для каждого идентификатора. Интерфейс блокирует кнопку покупки для товаров без цены.
 - `remove(id: string): void` удаляет товар по его идентификатору.
 - `clear(): void` очищает корзину.
 - `getTotal(): number` складывает цены всех покупок, учитывая `null` как ноль.
@@ -146,25 +149,90 @@ Presenter - презентер содержит основную логику п
 
 ### Buyer
 
-Конструктор `new Buyer()` инициализирует `data: IBuyer` с четырьмя полями. Способ оплаты равен `null`, адрес, телефон и электронная почта — пустые строки.
+Конструктор `new Buyer(events: IEvents)` инициализирует `data: IBuyer` с четырьмя полями. Способ оплаты равен `null`, адрес, телефон и электронная почта — пустые строки.
 
 - `setData(fields: Partial<IBuyer>): void` обновляет только переданные поля со значением, отличным от `undefined`. Значение `null` сбрасывает выбор оплаты.
 - `getData(): IBuyer` возвращает копию всех четырёх полей.
 - `validate(): TBuyerErrors` проверяет выбор способа оплаты и наличие адреса, почты и телефона. Строки из пробелов считаются пустыми. При успешной проверке возвращается пустой объект.
 - `clear(): void` восстанавливает начальные значения всех четырёх полей.
 
+### Order
+
+Конструктор `new Order(events: IEvents)` создаёт модель состояния отправки заказа. Поле `state: TOrderState` хранит статус ожидания (`idle`), отправки (`submitting`), ошибки (`failed`) или успеха (`success`). Только при успехе в состоянии есть подтверждённая сумма `total: number`. Товары и контактные данные остаются в моделях `Basket` и `Buyer`.
+
+- `getState(): TOrderState` возвращает копию состояния.
+- `setState(state: TOrderState): void` сохраняет копию состояния и отправляет событие `order:changed`.
+- `isSubmitting(): boolean` показывает, выполняется ли запрос.
+
 ## Слой коммуникации
 
-Класс `ShopApi` из `src/components/api/ShopApi.ts` использует композицию. Конструктор `new ShopApi(api: IApi)` принимает HTTP-клиент и сохраняет его в поле `private readonly api: IApi`. В `main.ts` создаётся отдельный клиент `const api = new Api(API_URL)`, который затем передаётся в `new ShopApi(api)`.
+Класс `ShopApi` из `src/components/api/ShopApi.ts` использует композицию. Конструктор `new ShopApi(api: IApi)` принимает HTTP-клиент и сохраняет его в поле `private readonly api: IApi`. В `main.ts` клиент передаётся при создании сервиса через `new ShopApi(new Api(API_URL))`.
 
 - `getProducts(): Promise<IProductList>` выполняет `GET /product/` и возвращает ответ со списком товаров.
 - `createOrder(order: IOrder): Promise<IOrderResult>` передаёт данные заказа через `POST /order/` и возвращает подтверждение.
 
-## Проверка первого этапа
+### Вспомогательные типы и функции
 
-Запустите проект и откройте консоль браузера. В восьмом спринте работа моделей демонстрируется в консоли. Подключение пользовательского интерфейса и оформление заказа относятся ко второму этапу.
+- `IApi` задаёт методы `get` и `post` HTTP-клиента. Интерфейс и класс `Api` используют единый тип `ApiPostMethods` из `src/types/index.ts` со значениями POST, PUT и DELETE.
+- `IHeader`, `IGallery`, `IBasketView` описывают входные свойства соответствующих компонентов из таблицы ниже. `Success` принимает `Pick<IOrderResult, 'total'>`.
+- `TCard` выбирает название и цену из `IProduct`. `TProductId` содержит только поле `id`. `TInputField` объединяет текстовые поля покупателя, `TSubmitEvent` — имена событий отправки двух форм.
+- `formatPrice(price: number | null): string` в `src/utils/formatPrice.ts` выводит цену в формате «750 синапсов». Для товара без цены функция возвращает «Бесценно».
 
-1. В тестовом каталоге из `src/utils/data.ts` четыре товара. Проверьте поиск по идентификатору и выбор второго товара.
-2. Сумма первых двух покупок равна 2200. После повторного добавления первого товара остаются две позиции. Добавление товара без цены увеличивает количество до трёх, сумма остаётся 2200. После `basket.remove(first.id)` остаются две позиции, после очистки — ни одной.
-3. У пустой формы четыре ошибки, после первого шага остаются две. После заполнения контактов и изменения адреса проверьте сохранность контактов и пустой объект ошибок. Сравните данные после очистки с начальными значениями.
-4. После ответа сервера в консоли появится «Каталог с сервера». Приложение получает этот массив из модели каталога. После замены списка выбранный товар равен `null`. Отправка заказа при запуске не выполняется.
+## Представление
+
+Компоненты в `src/components/view` наследуют `Component<T>`. Конструктор принимает корень блока `container: HTMLElement` и, для интерактивных компонентов, `events: IEvents`. Ссылки на элементы и обработчики создаются один раз. В таблицах перечислены собственные поля и входные свойства. Сеттеры обновляют DOM через `render(data?: Partial<T>): HTMLElement`. Вызов без аргументов возвращает готовый узел. Компоненты не хранят копии товаров или данных покупателя.
+
+| Класс и параметры конструктора | Поля DOM | Назначение и входные свойства |
+| --- | --- | --- |
+| `Header(container, events)` | `button: HTMLButtonElement`, `counter: HTMLElement` | Вызывает открытие корзины и показывает `count: number` |
+| `Gallery(container)` | Корень галереи | Заменяет каталог узлами `items: HTMLElement[]` или выводит `message: string` при ошибке загрузки |
+| `Modal(container, events)` | `content: HTMLElement`, `closeButton: HTMLButtonElement` | `open(node: HTMLElement): void` помещает компонент в окно и включает `modal_active`. `close(): void` скрывает окно и отсоединяет содержимое |
+| `BasketView(container, events)` | `list: HTMLUListElement`, `price: HTMLElement`, `button: HTMLButtonElement` | Принимает `items: HTMLElement[]`, `total: number` и `disabled: boolean`. Для пустого списка текст «Корзина пуста» выводит стиль шаблона |
+| `Success(container, events)` | `description: HTMLElement`, `button: HTMLButtonElement` | Отображает подтверждённую сумму `total: number` и сообщает о возврате в каталог |
+
+### Карточки
+
+Общий абстрактный класс `Card<T>` принимает `container: HTMLElement`. Поля `titleElement` и `priceElement` имеют тип `HTMLElement`. Сеттеры `title: string` и `price: number | null` отвечают за название и цену. Для шаблонов с изображением используются поля `imageElement: HTMLImageElement | null` и `categoryElement: HTMLElement | null`. Сеттеры `image: string` и `category: string` используют `CDN_URL` и `categoryMap`.
+
+| Класс | Особенности |
+| --- | --- |
+| `CardCatalog(container, events, id: string)` | Карточка каталога сообщает идентификатор выбранного товара. Тип `TCatalogCard` включает название, цену, категорию и изображение |
+| `CardPreview(container, events)` | Поля `text: HTMLElement` и `button: HTMLButtonElement`. Тип `IPreviewCard` дополняет карточку описанием `description: string`, подписью `action: string` и признаком блокировки `disabled: boolean` |
+| `CardBasket(container, events, id: string)` | Поля `position: HTMLElement` и `button: HTMLButtonElement`. Тип `TBasketCard` содержит название, цену и `index: number` для нумерации с единицы. Кнопка передаёт идентификатор для удаления |
+
+### Формы
+
+Абстрактный `Form<T>(container: HTMLFormElement, events: IEvents, submitEvent: 'order:submit' | 'contacts:submit')` отменяет перезагрузку при отправке. Поля `submitButton: HTMLButtonElement` и `errorElement: HTMLElement` получают состояние через свойства `IFormState` — `disabled: boolean` и `errors: string`. Метод `bindInput(field: 'address' | 'email' | 'phone', events: IEvents): HTMLInputElement` связывает поле с событием изменения.
+
+- `OrderForm(container: HTMLFormElement, events: IEvents)` использует поля `card` и `cash` типа `HTMLButtonElement` и `addressInput: HTMLInputElement`. Свойства `TOrderForm` дополняют состояние формы адресом `address: string` и выбором `payment: TPayment | null`. Выбранная кнопка получает класс `button_alt-active`.
+- `ContactsForm(container: HTMLFormElement, events: IEvents)` хранит элементы `emailInput` и `phoneInput` типа `HTMLInputElement`. Свойства `TContactsForm` добавляют к состоянию формы строки `email` и `phone`.
+
+## События
+
+Все компоненты используют один экземпляр `EventEmitter`. Для событий без полезной нагрузки презентер запрашивает актуальные данные у моделей.
+
+| Событие | Источник и данные | Реакция презентера |
+| --- | --- | --- |
+| `catalog:changed` | Catalog | Показать карточки или сообщение об ошибке загрузки |
+| `order:changed` | Order | Обновить доступность оплаты и ошибки при отправке или показать подтверждение при успехе |
+| `product:changed` | Catalog | Открыть выбранный товар |
+| `basket:changed` | Basket | Обновить список, сумму, доступность оформления и счётчик |
+| `buyer:changed` | Buyer | Обновить значения и ошибки каждого шага |
+| `card:select` | CardCatalog, `{ id: string }` | Найти и выбрать товар |
+| `product:toggle` | CardPreview | Добавить либо удалить выбранный товар и закрыть окно |
+| `basket:remove` | CardBasket, `{ id: string }` | Удалить позицию по идентификатору |
+| `basket:open` | Header | Открыть корзину |
+| `order:open` | BasketView | Показать выбор оплаты и адрес |
+| `form:change` | Обе формы, `Partial<IBuyer>` | Передать изменённое поле в Buyer |
+| `order:submit` | OrderForm | Проверить первый шаг и открыть контакты |
+| `contacts:submit` | ContactsForm | Проверить данные и отправить заказ |
+| `modal:close` | Modal, клик по крестику или фону | Закрыть окно |
+| `success:close` | Success | Закрыть подтверждение |
+
+## Презентер
+
+В `src/main.ts` обработчики регистрируются до запроса каталога. Презентер получает события, вызывает методы моделей и передаёт представлениям только нужные свойства. После записи в модель интерфейс обновляет обработчик её события. Для предпросмотра презентер выбирает действие по цене и наличию товара в корзине. При `price === null` покупка заблокирована.
+
+На первом шаге проверяются способ оплаты и адрес, на втором — почта и телефон. Перед отправкой презентер проверяет весь заказ и собирает `IOrder` из данных покупателя, идентификаторов товаров и общей стоимости.
+
+Обработчик `contacts:submit` меняет состояние модели `Order` и вызывает `ShopApi.createOrder`. На время запроса обработчик `order:changed` блокирует кнопку «Оплатить». Поля контактов остаются доступны. При ошибке данные сохраняются, и заказ можно отправить повторно. Первое изменение формы сбрасывает статус ошибки, а событие `buyer:changed` обновляет поля и сообщения валидации. После успешного ответа обработчик `order:changed` очищает корзину и данные покупателя, затем открывает подтверждение с суммой от сервера.

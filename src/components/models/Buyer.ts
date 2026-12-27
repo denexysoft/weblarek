@@ -1,3 +1,4 @@
+import type { IEvents } from '../base/Events';
 import type { IBuyer, TBuyerErrors } from '../../types';
 
 const emptyBuyer: IBuyer = {
@@ -8,6 +9,8 @@ const emptyBuyer: IBuyer = {
 };
 
 export class Buyer {
+    constructor(private readonly events: IEvents) {}
+
     private data: IBuyer = { ...emptyBuyer };
 
     setData(fields: Partial<IBuyer>): void {
@@ -17,6 +20,7 @@ export class Buyer {
         if (address !== undefined) this.data.address = address;
         if (email !== undefined) this.data.email = email;
         if (phone !== undefined) this.data.phone = phone;
+        this.events.emit('buyer:changed');
     }
 
     getData(): IBuyer {
@@ -25,6 +29,7 @@ export class Buyer {
 
     clear(): void {
         this.data = { ...emptyBuyer };
+        this.events.emit('buyer:changed');
     }
 
     validate(): TBuyerErrors {
